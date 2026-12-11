@@ -1,0 +1,46 @@
+name: Build & deploy portfolio (static export to Pages)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build static export
+        run: |
+          npm run build
+          touch out/.nojekyll
+
+      - name: Publish build output to the repo root (served by GitHub Pages)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf _next cv 404 index.html 404.html icon.svg index.txt .nojekyll
+          cp -r out/. .
+          git add -A
+          git diff --cached --quiet && echo "No changes to deploy" || git commit -m "deploy: rebuild static site from latest source [skip ci]"
+          git push
